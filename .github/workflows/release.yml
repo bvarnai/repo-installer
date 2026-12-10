@@ -13,7 +13,7 @@ jobs:
       contents: write # Required to create/update releases
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: 'true'
 
@@ -45,7 +45,7 @@ jobs:
           (cd dist && sha256sum installer.sh > SHA256SUMS)
 
       - name: Create Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: repo-installer ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}

@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Isolate global Git configuration during Bats test execution (`#47`).
 - Align `README.md`, `DEVELOPMENT.md`, and `test/conf/README.md` with current CLI behavior and documentation standards.
 - Replace stale `options.clone` keys with `cloneOptions` in `src/projects.json` and listing test fixtures.
+- Upgrade GitHub Actions workflows to Node.js 24-compatible action versions (`actions/checkout@v7`, `softprops/action-gh-release@v3`).
 
 ### Fixed
 
