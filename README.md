@@ -43,6 +43,8 @@ and **nothing** more.
     - [Custom environments](#custom-environments)
       - [Dependencies](#dependencies)
       - [Link/unlink](#linkunlink)
+      - [Classifier](#classifier)
+    - [git-drev support](#git-drev-support)
     - [Commands](#commands)
       - [help](#help)
       - [list](#list)
@@ -80,12 +82,12 @@ If you are using GitHub, only `INSTALLER_CONFIG_URL` is needed.
 
 ### Supported SCM types
 
-**installer** needs to know how to get the configuration file form the SCM without actually cloning it. This means assembling a URL used by `curl` to get the configuration. The following SCM types are supported:
+**installer** needs to know how to get the configuration file from the SCM without actually cloning it. This means assembling a URL used by `curl` to get the configuration. The following SCM types are supported:
   - github - GitHub *[default]*
   - bitbucket_server - Bitbucket Enterprise (server/data center)
   - plain - Plain HTTP
 
-:bulb: This is only used for configuration file discovery, you can use any *Git* platform later for your projects. Authentication for *Git* commands are based on your *Git* configuration.
+:bulb: This is only used for configuration file discovery, you can use any *Git* platform later for your projects. Authentication for *Git* commands is based on your *Git* configuration.
 
 :warning: Bitbucket Cloud is not yet supported
 
@@ -93,7 +95,7 @@ If you are using GitHub, only `INSTALLER_CONFIG_URL` is needed.
 
 To get the configuration file the following URL format is used:
 
-```
+```text
 https://#token#@raw.githubusercontent.com/<user or organization>/<repo name>/#branch#/<path to file>/<file name>
 ```
 The following variables are used in the URL:
@@ -107,7 +109,7 @@ To create token or PAT follow the official guide [Creating a personal access tok
 
 Make sure you set `repo` scope (and nothing more) when creating the PAT.
 
-![github-pat](docs/github-pat.png).
+![github-pat](docs/github-pat.png)
 
 :bulb: Token is needed for private repositories only
 
@@ -121,7 +123,7 @@ export INSTALLER_CONFIG_TOKEN=1bacnotmyrealtoken123beefbea
 
 Since Bitbucket uses the URL's query string to specify the branch, there is no need to use special URL variables. The format is the following:
 
-```
+```text
 https://<server url>/projects/<project name>/repos/<repo name>/raw/<path to file>/<file name>?<branch>
 ```
 
@@ -135,7 +137,7 @@ Make sure you set `Project read` and `Repository read` permissions (and nothing 
 
 Token is inserted in the header using `curl`
 
-```
+```text
 -H Authorization: Bearer ${token}
 ```
 
@@ -150,19 +152,19 @@ export INSTALLER_CONFIG_TOKEN=1bacnotmyrealtoken123beefbea
 
 #### Plain HTTP
 
-This type is mainly used for testing and it's very similar to GitHub's format, only that `token` or any other authentication is not supported.
+This type is mainly used for testing and is very similar to GitHub's format, except that token authentication is not supported.
 
 To get the configuration file the following URL format is used:
 
-```
+```text
 https://<server url>/<server path>/#branch#/<path to file>/<file name>
 ```
 The following variables are used in the URL:
 
-- `#branch#` is replaced with the current/working branch (this done by the script)
+- `#branch#` is replaced with the current/working branch (replaced automatically by the script)
 
 For example, using your `localhost` server for configuration:
-```
+```bash
 export INSTALLER_CONFIG_URL=https://localhost:8080/folder/#branch#/projects.json
 ```
 
@@ -187,7 +189,7 @@ Finally run **installer** in the current working directory:
 
 ### Git credentials
 
-:warning: **installer** doesn't manage your *Git* credentials (ssh keys etc.) in any way. You need setup *Git* credentials to work with the repositories specified in your configuration
+:warning: **installer** doesn't manage your *Git* credentials (ssh keys etc.) in any way. You need to set up *Git* credentials to work with the repositories specified in your configuration
 
 ### Prerequisites
 
@@ -208,8 +210,10 @@ Following tools are required and must be installed:
 Workspace is the directory where your repositories/projects are cloned. It's also the current working directory where **installer** runs. Projects in the configuration
 are specified *relative* to this directory.
 
+`install` and `update` require a writable working directory and save `projects.json` there. `list` (without `--use-local-config`) downloads `projects.json` to a temporary file and works from read-only directories without writing to CWD.
+
 Example layout with `installer.sh` present:
-```bash
+```text
 workspace-root
   project1
   project2
@@ -234,15 +238,14 @@ The configuration file is called `projects.json` and it's downloaded using the `
         "fetch": "https://github.com/octocat/Hello-World.git",
         "push": "git@github.com:octocat/Hello-World.git"
       },
-      "options": {
-        "clone": "--depth 1"
-      },
+      "cloneOptions": "--depth 1",
       "configuration": [
         "core.autocrlf false",
         "core.safecrlf false"
       ],
       "branch": "master",
       "update": "true",
+      "rebase": "false",
       "submodules": "true",
       "doLast": [
         "./do_something.sh"
@@ -263,11 +266,11 @@ The configuration file is called `projects.json` and it's downloaded using the `
 |                | urls                     |       | *Git* repository URLs |
 |                |                          | fetch | URL used for `fetch` |
 |                |                          | push  | URL used for `push`. If not specified `fetch` URL will be used *[optional]* |
-|                | options                  |       | *Git* command options |
-|                |                          | clone | Options for `clone` command. For example `--depth 1`" would result in a shallow clone *[optional]* |
-|                | configuration            |       | Array of *Git* configuration `config` options, repository scope. Add `--global` for global scope *[optional]* |
+|                | cloneOptions             |       | Options passed to `git clone` (for example `--depth 1` for a shallow clone) *[optional]* |
+|                | configuration            |       | Array of repository-scoped `git config --local` key-value pairs *[optional]* |
 |                | branch                   |       | Default branch |
 |                | update                   |       | Whether to force the repository update and reset to latest on the default branch |
+|                | rebase                   |       | Pass `--rebase=true` or `--rebase=false` to `git pull` when `update` is `true` (defaults to `false`) *[optional]* |
 |                | use_classifier           |       | Whether to dynamically add platform/classifier suffix/placeholder to git URL *[optional]* |
 |                | submodules               |       | Whether to recursively initialize and update Git submodules *[optional]* |
 |                | doLast                   |       | Array of shell commands to execute after repository update *[optional]* |
@@ -278,7 +281,7 @@ The configuration file is called `projects.json` and it's downloaded using the `
 - A bootstrap project is simply a project that is always installed
 - :warning: A bootstrap project must be set to default `default==true` as well
 - Different `fetch` and `push` URLs can be used to reduce load in *Git* hosting server, for example use `https` for `fetch` and `ssh` for `push`
-- Setting `update==false` means repositories are fetched but not updated. This is desirable for development projects, so working branches are felt unchanged
+- Setting `update==false` means repositories are fetched but not updated. This is desirable for development projects, so working branches are left unchanged
 - :warning: Setting `update==true` means repositories are fetched, reset and updated. This also means the branch will be switched to the default branch
 - Setting `submodules==true` will recursively initialize submodules on the initial clone. During updates, submodules are only updated if `update==true` is also enabled. If `update==false`, submodules are left unchanged to prevent overwriting active developer work.
 
@@ -299,10 +302,11 @@ Optional elements are shown in brackets []. For example, command may take a list
 - `--link` - use symlinks to target directory
 - `--branch` - overrides `branch` setting in configuration
 - `--stream` - specifies the `stream` of the configuration
+- `--clone-options` - overrides `cloneOptions` in configuration
 - `--fetch-all` - fetches all remotes, branches
 - `--prune` - prune during fetch
-- `--git-quiet` - pass quite to git commands (not everything is suppressed)
-- `--skip-dolast` - do not run doLast commends (useful in CI environments where some setup is not wanted)
+- `--git-quiet` - pass `--quiet` to git commands (not everything is suppressed)
+- `--skip-dolast` - do not run `doLast` commands (useful in CI environments where some setup is not wanted)
 - `--skip-git-drev` - do not synchronize `git-drev` repositories (useful in CI environments where `git-drev` assets are not needed)
 
 #### Options for development/testing
@@ -314,7 +318,7 @@ Optional elements are shown in brackets []. For example, command may take a list
 
 In some cases, you don't want to have a fresh clone of a project to save some time. For example *Jenkins* multibranch  pipeline would create a new workspace and make a fresh clone using **installer**. This is where `link` mode can help.
 
-Let see an example *Jenkinsfile*
+Example *Jenkinsfile*:
 
 ```groovy
 pipeline {
@@ -360,14 +364,14 @@ SHARED_WORKSPACE = "${WORKSPACE}/../shared_workspace/${EXECUTOR_NUMBER}"
 
 ### Stream explained
 
-For example the team is working on a "theoretical" Java update, migrating from Java 8 to Java 17. In the development project repository, they created a branch `java17` and started to work. However `main` development continues on Java 8 until everything is ready. `java17` branch needs the Java 17 JDK, tools etc. This means there are two parallel `stream`s of development. There will be two `projects.json` files on the corresponding branches with default branches set to `main` or `java17`.
+Suppose a team is migrating from Java 8 to Java 17 on a `java17` branch while `main` stays on Java 8. Each branch keeps its own `projects.json` with its matching JDK, tools, and default repository branches—forming two parallel `stream`s.
 
-If a developer works on `java17` branch, simply switches tooling to that stream
+To switch tooling to the `java17` stream, pass `--stream`:
 ```bash
 ./installer.sh --stream java17 update
 ```
 
-Other developer who remains on `main` just continues as
+Developers staying on `main` run `update` as usual:
 ```bash
 ./installer.sh --stream main update
 ```
@@ -405,6 +409,8 @@ function user_get_dependencies()
     INSTALLER_JQ='.installer/jq'
   else
     # jq will be downloaded
+    local system
+    system=$(uname -s)
     local JQSourceURL
     if [[ "${system}" == "Linux" ]]; then
       JQSourceURL='https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-linux-amd64'
@@ -447,7 +453,7 @@ The default implementation is tested on the following platforms:
 
 #### Classifier
 
-This hook allows to dynamically modify Git URLs using a platform or variant name. By default, it resolves to `linux` or `windows` based on `uname -s`.
+This hook dynamically modifies Git URLs using a platform or variant name. By default, it resolves to `linux` or `windows` based on `uname -s`.
 
 ```bash
 function user_classifier()
@@ -463,7 +469,7 @@ This hook is called with the project name as the first argument (`$1`). You can 
 export INSTALLER_CLASSIFIER="/path/to/my_custom_classifier.sh"
 ```
 
-### git-drev Support
+### git-drev support
 
 **installer** has automated support for [git-drev](https://github.com/bvarnai/git-drev) metadata repositories.
 
@@ -491,7 +497,7 @@ Displays the help.
 ./installer.sh list
 ```
 
-Lists available projects.
+Lists available projects. Downloads the stream configuration to a temporary file (unless `--use-local-config` is passed) and works from read-only directories.
 
 ---
 #### install
@@ -504,7 +510,7 @@ Installs a project(s). This is the default command, if nothing else is specified
 
 Arguments:
 
-- `project` - the list of projects to install separated by a whitespace
+- `project` - the list of projects to install separated by a whitespace
 
 :memo: If you run `install` without any arguments, all projects marked `default==true` will be installed
 

@@ -1,30 +1,31 @@
-# Development Guide
+# Development guide
 
-This guide describes how to develop, test, and release the `repository-installer` submodule.
+This guide describes how to develop, test, and release `repo-installer`.
 
-## Running Tests
+## Running tests
 
 Tests are written using the [Bats-core (Bash Automated Testing System)](https://github.com/bats-core/bats-core) framework.
 
-To run the full test suite locally:
-1. Navigate to the `test/` directory:
+To run static analysis and the full test suite locally:
+1. Run ShellCheck on the installer script:
+   ```bash
+   shellcheck src/installer.sh
+   ```
+2. Navigate to the `test/` directory and execute the Bats binary:
    ```bash
    cd test
-   ```
-2. Execute the Bats binary:
-   ```bash
    ./bats/bin/bats .
    ```
 
 ---
 
-## Release Process
+## Release process
 
 A GitHub Actions workflow is configured to automatically create a GitHub Release when version tags are pushed.
 
 To publish a new version:
 
-1. **Bump Version:** Update the `INSTALLER_VERSION` constant at the top of `src/installer.sh` (e.g. `INSTALLER_VERSION="2.9.0"`).
+1. **Bump version:** Update the `INSTALLER_VERSION` constant at the top of `src/installer.sh` (e.g. `INSTALLER_VERSION="2.9.0"`).
 2. **Commit:** Commit the version bump:
    ```bash
    git add src/installer.sh

@@ -1,8 +1,12 @@
 # Setting up new Git repositories
 
-`git init --bare myrepo`
-`git update-server-info`
+```bash
+git init --bare myrepo
+git update-server-info
+```
 
-# Pushing changes to bare repo
+## Pushing changes to a bare repository
 
-`git push test/conf/install.bats/project1.git`
+```bash
+git push test/conf/install.bats/project1.git
+```
