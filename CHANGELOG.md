@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.9.5] - 2026-12-10
+
 ### Added
 
 - Add `.gitattributes` to normalize line endings to Unix `LF`.
@@ -63,7 +65,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rename project and release artifacts to `repo-installer`.
 - Update `bats`, `bats-assert`, and `bats-support` submodules.
 
-[Unreleased]: https://github.com/bvarnai/repo-installer/compare/v2.9.4...HEAD
+[Unreleased]: https://github.com/bvarnai/repo-installer/compare/v2.9.5...HEAD
+[2.9.5]: https://github.com/bvarnai/repo-installer/compare/v2.9.4...v2.9.5
 [2.9.4]: https://github.com/bvarnai/repo-installer/compare/v2.9.3...v2.9.4
 [2.9.3]: https://github.com/bvarnai/repo-installer/compare/v2.9.2...v2.9.3
 [2.9.2]: https://github.com/bvarnai/repo-installer/compare/v2.9.1...v2.9.2
