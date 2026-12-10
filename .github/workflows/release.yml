@@ -14,12 +14,44 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          submodules: 'true'
+
+      - name: Verify version matches tag
+        run: |
+          installer_version="v$(grep '^INSTALLER_VERSION=' src/installer.sh | awk -F'[="]' '{print $3}')"
+          if [[ "${installer_version}" != "${GITHUB_REF_NAME}" ]]; then
+            echo "Version mismatch: installer=${installer_version}, tag=${GITHUB_REF_NAME}" >&2
+            exit 1
+          fi
+
+      - name: Lint
+        run: shellcheck src/installer.sh test/test_helper/common-setup.bash test/*.bats
+
+      - name: Setup
+        working-directory: test
+        run: |
+          git config --global user.email "you@example.com"
+          git config --global user.name "Your Name"
+
+      - name: Test
+        working-directory: test
+        run: bats/bin/bats .
+
+      - name: Prepare release artifacts
+        run: |
+          mkdir -p dist
+          cp src/installer.sh dist/installer.sh
+          (cd dist && sha256sum installer.sh > SHA256SUMS)
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
           name: repo-installer ${{ github.ref_name }}
-          tag_name: ${{ github.ref }}
+          tag_name: ${{ github.ref_name }}
           generate_release_notes: true
           draft: false
           prerelease: false
+          files: |
+            dist/installer.sh
+            dist/SHA256SUMS

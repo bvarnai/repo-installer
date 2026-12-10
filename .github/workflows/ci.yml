@@ -24,6 +24,9 @@ jobs:
           git config --global user.email "you@example.com"
           git config --global user.name "Your Name"
 
+      - name: Lint
+        run: shellcheck src/installer.sh test/test_helper/common-setup.bash test/*.bats
+
       - name: Test
         working-directory: test
         run: bats/bin/bats .
