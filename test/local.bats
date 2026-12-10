@@ -36,6 +36,16 @@ setup() {
     [ "$status" -eq 1 ]
 }
 
+@test "use local configuration with invalid json fails cleanly" {
+    echo "invalid json" > projects.json
+
+    run installer.sh --use-local-config list
+
+    [ "$status" -eq 1 ]
+    assert_output --partial "Failed to parse configuration file"
+    refute_output --partial "arithmetic syntax error"
+}
+
 
 teardown_file() {
     kill "$(< "$TEST_FILE_TMPDIR/.test-server.pid")"

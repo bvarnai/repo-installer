@@ -86,6 +86,37 @@ setup() {
     [ "$status" -eq 0 ]
 }
 
+@test "install fails cleanly in read-only directory" {
+    if [[ "$(id -u)" -eq 0 ]]; then
+        skip "permission check skipped when running as root"
+    fi
+
+    mkdir -p "$TEST_FILE_TMPDIR/readonly_install_dir"
+    chmod 555 "$TEST_FILE_TMPDIR/readonly_install_dir"
+
+    run bash -c "cd '$TEST_FILE_TMPDIR/readonly_install_dir' && installer.sh --yes install project2"
+    chmod 755 "$TEST_FILE_TMPDIR/readonly_install_dir"
+
+    [ "$status" -eq 1 ]
+    assert_output --partial "is not writable"
+}
+
+@test "install fails cleanly when projects.json is not writable" {
+    if [[ "$(id -u)" -eq 0 ]]; then
+        skip "permission check skipped when running as root"
+    fi
+
+    mkdir -p "$TEST_FILE_TMPDIR/readonly_config_dir"
+    touch "$TEST_FILE_TMPDIR/readonly_config_dir/projects.json"
+    chmod 444 "$TEST_FILE_TMPDIR/readonly_config_dir/projects.json"
+
+    run bash -c "cd '$TEST_FILE_TMPDIR/readonly_config_dir' && installer.sh --yes install project2"
+    chmod 644 "$TEST_FILE_TMPDIR/readonly_config_dir/projects.json"
+
+    [ "$status" -eq 1 ]
+    assert_output --partial "Failed to write output file"
+}
+
 
 teardown_file() {
     kill "$(< "$TEST_FILE_TMPDIR/.test-server.pid")"
