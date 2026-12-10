@@ -1,3 +1,5 @@
+# shellcheck disable=SC2030,SC2031
+
 setup_file() {
     load 'test_helper/common-setup'
     _common_setup

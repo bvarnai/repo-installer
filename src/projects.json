@@ -9,9 +9,7 @@
         "fetch": "https://github.com/octocat/Hello-World.git",
         "push": "git@github.com:octocat/Hello-World.git"
       },
-      "options": {
-        "clone": "--depth 1"
-      },
+      "cloneOptions": "--depth 1",
       "configuration": [
         "core.autocrlf false",
         "core.safecrlf false"
@@ -27,9 +25,7 @@
         "fetch": "https://github.com/octocat/Spoon-Knife.git",
         "push": "git@github.com:octocat/Spoon-Knife.git"
       },
-      "options": {
-        "clone": "--depth 1"
-      },
+      "cloneOptions": "--depth 1",
       "configuration": [
         "core.autocrlf false",
         "core.safecrlf false"

@@ -8,9 +8,6 @@
       "urls": {
         "fetch": "http://localhost:8787/install.bats/project1.git"
       },
-      "options": {
-        "clone": "--depth 1"
-      },
       "configuration": [
         "core.autocrlf false",
         "core.safecrlf false"
@@ -24,9 +21,6 @@
       "default": "false",
       "urls": {
         "fetch": "http://localhost:8787/install.bats/project1.git"
-      },
-      "options": {
-        "clone": "--depth 1"
       },
       "configuration": [
         "core.autocrlf false",
@@ -42,9 +36,6 @@
       "urls": {
         "fetch": "http://localhost:8787/install.bats/project1.git"
       },
-      "options": {
-        "clone": "--depth 1"
-      },
       "configuration": [
         "core.autocrlf false",
         "core.safecrlf false"
@@ -58,9 +49,6 @@
       "default": "true",
       "urls": {
         "fetch": "http://localhost:8787/install.bats/project2.git"
-      },
-      "options": {
-        "clone": "--depth 1"
       },
       "configuration": [
         "core.autocrlf false",
@@ -79,9 +67,6 @@
       "urls": {
         "fetch": "http://localhost:8787/install.bats/project3.git"
       },
-      "options": {
-        "clone": "--depth 1"
-      },
       "configuration": [
         "core.autocrlf false",
         "core.safecrlf false"
@@ -98,9 +83,6 @@
       "default": "false",
       "urls": {
         "fetch": "http://localhost:8787/install.bats/project3.git"
-      },
-      "options": {
-        "clone": "--depth 1"
       },
       "configuration": [
         "core.autocrlf false",

@@ -2,7 +2,6 @@
 {
 
 # Constants
-# Important: only single digits are supported due to lexical comparsion
 # shellcheck disable=SC2034
 INSTALLER_VERSION="2.9.4"
 
@@ -39,7 +38,7 @@ declare -r INSTALLER_CLASSIFIER=${INSTALLER_CLASSIFIER:-'user_classifier'}
 # Returns:
 #   None
 #######################################
-# shellcheck disable=SC2317
+# shellcheck disable=SC2317,SC2329
 function user_get_dependencies()
 {
   :
@@ -54,7 +53,7 @@ function user_get_dependencies()
 # Returns:
 #   None
 #######################################
-# shellcheck disable=SC2317
+# shellcheck disable=SC2317,SC2329
 function user_link()
 {
   local link="$1"
@@ -100,7 +99,7 @@ function user_link()
 # Returns:
 #   None
 #######################################
-# shellcheck disable=SC2317
+# shellcheck disable=SC2317,SC2329
 function user_unlink()
 {
   local link="$1"
@@ -125,7 +124,7 @@ function user_unlink()
 # Returns:
 #   None (outputs the classifier string to stdout)
 #######################################
-# shellcheck disable=SC2317
+# shellcheck disable=SC2317,SC2329
 function user_classifier()
 {
   local system
@@ -159,16 +158,16 @@ function help()
   echo "  update                update existing projects"; \
   echo "  help                  print help - this -"; \
   echo "Options:"; \
-  echo "      --use-local-config          use the local the configuration file"; \
+  echo "      --use-local-config          use the local configuration file"; \
   echo "      --skip-self-update          do not update the script itself"; \
   echo "  -y, --yes                       say 'yes' to user questions"; \
   echo "      --link <target>             linked mode"; \
-  echo "      --branch <branch>           project branch, if it exits on remote (defaults to 'branch' in configuration)"; \
-  echo "      --stream <branch>           development stream (defaults to master)"; \
-  echo "      --clone-options <branch>    clone options (defaults to 'cloneOptions' in configuration)"; \
+  echo "      --branch <branch>           project branch, if it exists on remote (defaults to 'branch' in configuration)"; \
+  echo "      --stream <branch>           development stream (defaults to main)"; \
+  echo "      --clone-options <options>   clone options (defaults to 'cloneOptions' in configuration)"; \
   echo "      --fetch-all                 fetch all remotes"; \
   echo "      --prune                     prune during fetch"; \
-  echo "      --git-quiet                 run git commands with '--quite' option"; \
+  echo "      --git-quiet                 run git commands with '--quiet' option"; \
   echo "      --skip-dolast               do not run doLast commands"; \
   echo "      --skip-git-drev             do not synchronize git-drev repositories"; \
   echo ""; \
@@ -319,7 +318,9 @@ function install_project()
       configRefs=$(git config  --local --get-all remote.origin.fetch)
       # shellcheck disable=SC2206
       refsArray=($configRefs)
-      if [[ "${refsArray[*]}" =~ "*" ]]; then
+      # if any fetch refspec contains '*', it means a wildcard is used for branch tracking.
+      # in this case, reset all fetch refspecs to ensure correct tracking of all branches.
+      if [[ "${refsArray[*]}" == *"*"* ]]; then
         git config --unset-all "remote.origin.fetch" > /dev/null
         git config --add remote.origin.fetch "+refs/heads/*:refs/remotes/origin/*" > /dev/null
       else
@@ -641,7 +642,7 @@ function apply_classifier_to_url()
 # Returns:
 #   TBD
 #######################################
-# shellcheck disable=SC2317
+# shellcheck disable=SC2317,SC2329
 function urlencode() {
   oldLC_COLLATE=$LC_COLLATE
   LC_COLLATE=C
@@ -650,7 +651,7 @@ function urlencode() {
   for (( i = 0; i < length; i++ )); do
       local c="${1:i:1}"
       case $c in
-          [a-zA-Z0-9.~_-]) printf "$c" ;;
+          [a-zA-Z0-9.~_-]) printf '%s' "$c" ;;
           ' ') printf "%%20" ;;
           *) printf '%%%02X' "'$c" ;;
       esac
@@ -668,7 +669,7 @@ function urlencode() {
 # Returns:
 #   TBD
 #######################################
-# shellcheck disable=SC2317
+# shellcheck disable=SC2317,SC2329
 function get_stream_configuration_bitbucket_server()
 {
   local streamBranchSet="$1"
@@ -702,7 +703,7 @@ function get_stream_configuration_bitbucket_server()
     fi
   else
     # shellcheck disable=2162
-    { read -d '' streamRefSpec; }< <(urlencode "refs/heads/${defaultBranch}")
+    { read -r -d '' streamRefSpec; }< <(urlencode "refs/heads/${defaultBranch}")
     httpCode=$(curl_get "${configurationURL}?at=${streamRefSpec}" "${bearerToken}" "${INSTALLER_CONFIG_FILE}")
     if [[ ${httpCode} -ne 200 ]] ; then
       err "Failed to download stream configuration"
@@ -720,7 +721,7 @@ function get_stream_configuration_bitbucket_server()
 # Returns:
 #   TBD
 #######################################
-# shellcheck disable=SC2317
+# shellcheck disable=SC2317,SC2329
 function get_stream_configuration_plain()
 {
   get_stream_configuration_github "$1" "$2"
@@ -734,7 +735,7 @@ function get_stream_configuration_plain()
 # Returns:
 #   TBD
 #######################################
-# shellcheck disable=SC2317
+# shellcheck disable=SC2317,SC2329
 function get_stream_configuration_github()
 {
   local streamBranchSet="$1"
@@ -868,7 +869,7 @@ function set_git_drev_default()
 # Returns:
 #   TBD
 #######################################
-# shellcheck disable=SC2317
+# shellcheck disable=SC2317,SC2329
 function curl_get()
 {
   local url="$1"
@@ -1061,7 +1062,7 @@ function main()
         shift
         break
         ;;
-      -*|--*=) # unsupported options
+      -*) # unsupported options
         echo "Unsupported option '$1'" >&2
         exit 1
         ;;
@@ -1310,6 +1311,50 @@ function project_exists()
 }
 
 #######################################
+# Compares two dotted numeric SemVer strings.
+# Arguments:
+#   $1 - current version string
+#   $2 - target version string
+# Returns:
+#   0 if current < target, 1 otherwise
+#######################################
+function version_lt()
+{
+  local current="$1"
+  local target="$2"
+
+  if [[ -z "${current}" || -z "${target}" || "${current}" == "${target}" ]]; then
+    return 1
+  fi
+
+  local IFS='.'
+  local curParts tarParts
+  read -r -a curParts <<< "${current}"
+  read -r -a tarParts <<< "${target}"
+
+  local maxLen="${#curParts[@]}"
+  if [[ ${#tarParts[@]} -gt ${maxLen} ]]; then
+    maxLen="${#tarParts[@]}"
+  fi
+
+  local i curNum tarNum
+  for ((i = 0; i < maxLen; i++)); do
+    curNum="${curParts[i]:-0}"
+    tarNum="${tarParts[i]:-0}"
+    if [[ ! "${curNum}" =~ ^[0-9]+$ || ! "${tarNum}" =~ ^[0-9]+$ ]]; then
+      return 1
+    fi
+    if (( 10#${curNum} < 10#${tarNum} )); then
+      return 0
+    elif (( 10#${curNum} > 10#${tarNum} )); then
+      return 1
+    fi
+  done
+
+  return 1
+}
+
+#######################################
 # Self-update; credits https://gist.github.com/cubedtear/54434fc66439fc4e04e28bd658189701
 # Globals:
 #  INSTALLER_LATEST - returns 1 if the script is at the lastest version; 0 otherwise
@@ -1327,9 +1372,10 @@ function update()
 
   local nextVersion
   nextVersion=$(grep "^INSTALLER_VERSION" "${temporaryFile}" | awk -F'[="]' '{print $3}')
+  nextVersion="${nextVersion%$'\r'}"
   local absScriptPath
   absScriptPath=$(readlink -f "${INSTALLER_SELF}")
-  if [[ "$INSTALLER_VERSION" < "${nextVersion}" ]]; then
+  if version_lt "${INSTALLER_VERSION}" "${nextVersion}"; then
     printf "${INSTALLER_LOG_PREFIX} [updater] Updating %s -> %s\n" "${INSTALLER_VERSION}" "${nextVersion}"
 
     local updaterScript
@@ -1372,7 +1418,7 @@ function update()
 # Returns:
 #   TBD
 #######################################
-# shellcheck disable=SC2317
+# shellcheck disable=SC2317,SC2329
 function get_self_github()
 {
   local output="$1"
@@ -1402,7 +1448,7 @@ function get_self_github()
 # Returns:
 #   TBD
 #######################################
-# shellcheck disable=SC2317
+# shellcheck disable=SC2317,SC2329
 function get_self_plain()
 {
   get_self_github "$1"
@@ -1416,7 +1462,7 @@ function get_self_plain()
 # Returns:
 #   TBD
 #######################################
-# shellcheck disable=SC2317
+# shellcheck disable=SC2317,SC2329
 function get_self_bitbucket_server()
 {
   local output="$1"
@@ -1432,7 +1478,7 @@ function get_self_bitbucket_server()
   fi
 
   local httpCode
-  { read -d '' streamRefSpec; }< <(urlencode "refs/heads/${defaultBranch}")
+  { read -r -d '' streamRefSpec; }< <(urlencode "refs/heads/${defaultBranch}")
 
   httpCode=$(curl_get "${selfURL}?at=${streamRefSpec}" "${bearerToken}" "${output}")
   if [[ "$INSTALLER_GET_SELF_STRICT" = 'true' ]]; then
@@ -1502,7 +1548,7 @@ function process_updater_arguments()
         shift
         break
         ;;
-      -*|--*=) # unsupported options
+      -*) # unsupported options
         echo "Unsupported option '$1'" >&2
         exit 1
         ;;

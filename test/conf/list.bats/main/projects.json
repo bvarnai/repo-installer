@@ -9,9 +9,7 @@
         "fetch": "https://xyz/project1.git",
         "push": "ssh://xyz/project1.git"
       },
-      "options": {
-        "clone": "--depth 1"
-      },
+      "cloneOptions": "--depth 1",
       "configuration": [
         "core.autocrlf false",
         "core.safecrlf false"
@@ -30,9 +28,7 @@
         "fetch": "https://xyz/project2.git",
         "push": "ssh://xyz/project2.git"
       },
-      "options": {
-        "clone": "--depth 1"
-      },
+      "cloneOptions": "--depth 1",
       "configuration": [
         "core.autocrlf false",
         "core.safecrlf false"

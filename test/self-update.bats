@@ -8,6 +8,7 @@ setup() {
     load 'test_helper/bats-support/load'
     load 'test_helper/bats-assert/load'
 
+    # shellcheck disable=SC2153
     export INSTALLER_CONFIG_URL="${TEST_SERVER_URL}/${TEST_BASENAME}/#branch#/projects.json"
     export INSTALLER_CONFIG_SCM='plain'
 
@@ -102,6 +103,28 @@ setup() {
     assert_output --partial "[installer] [updater] Updating 1.0.0 ->"
     assert_output --partial "[installer] [updater] Re-running updated script"
     [ ! -f "$TEST_FILE_TMPDIR/readonly_update_dir/updater.sh" ]
+}
+
+@test "update to higher multi-digit minor version" {
+    sed -i '/INSTALLER_VERSION=/c\INSTALLER_VERSION="2.9.4"' installer.sh
+    sed -i '/INSTALLER_VERSION=/c\INSTALLER_VERSION="2.10.0"' "$TEST_FILE_TMPDIR/$TEST_BASENAME/main/installer.sh"
+
+    run installer.sh help
+
+    [ "$status" -eq 0 ]
+    assert_output --partial "[installer] [updater] Updating 2.9.4 -> 2.10.0"
+    assert_output --partial "[installer] [updater] Re-running updated script"
+}
+
+@test "no update from higher multi-digit minor version to lower single-digit version" {
+    sed -i '/INSTALLER_VERSION=/c\INSTALLER_VERSION="2.10.0"' installer.sh
+    sed -i '/INSTALLER_VERSION=/c\INSTALLER_VERSION="2.9.4"' "$TEST_FILE_TMPDIR/$TEST_BASENAME/main/installer.sh"
+
+    run installer.sh help
+
+    [ "$status" -eq 0 ]
+    assert_output --partial "[installer] [updater] No update available"
+    refute_output --partial "[installer] [updater] Updating"
 }
 
 teardown() {

@@ -1,3 +1,4 @@
+# shellcheck disable=SC2030,SC2031
 
 setup_file() {
     load 'test_helper/common-setup'
@@ -24,6 +25,7 @@ setup() {
 
 @test "install project with custom classifier hook (command override)" {
     # Set custom classifier hook via INSTALLER_CLASSIFIER env variable
+    # shellcheck disable=SC2329
     custom_classifier() {
         echo "custom"
     }
