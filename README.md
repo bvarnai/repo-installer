@@ -201,6 +201,10 @@ Following tools are required and must be installed:
   - `uname`
   - `awk`
   - `grep`
+  - `mktemp`
+  - `readlink`
+  - `find`
+  - `xargs`
   - `bash` >= 4.0.0
 
 ## Configuration
