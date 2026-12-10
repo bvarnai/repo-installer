@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fix typos, default stream name (`main`), and `--clone-options <options>` placeholder in `help` output.
 - Resolve ShellCheck warnings and info diagnostics across `src/installer.sh` and Bats tests.
 
+### Removed
+
+- Remove workspace-local `git-brx` skill (provided by the installed `git-brx` plugin).
+
 ## [2.9.4] - 2026-11-05
 
 ### Added
