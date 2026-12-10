@@ -16,6 +16,7 @@ declare -r INSTALLER_GET_SELF=${INSTALLER_GET_SELF:-"get_self_${INSTALLER_CONFIG
 declare -r INSTALLER_GET_SELF_STRICT=${INSTALLER_GET_SELF_STRICT:-'false'}
 
 declare -r INSTALLER_LOG_PREFIX="[installer]"
+INSTALLER_CONFIG_FILE="projects.json"
 
 # User specific functions
 declare -r INSTALLER_GET_DEPENDENCIES=${INSTALLER_GET_DEPENDENCIES:-'user_get_dependencies'}
@@ -690,7 +691,7 @@ function get_stream_configuration_bitbucket_server()
     # it's not possible to check remote branch here
     # as no git reposiory available yet, just try to fetch the file
     local httpCode
-    httpCode=$(curl_get "${configurationURL}?at=${streamRefSpec}" "${bearerToken}" 'projects.json')
+    httpCode=$(curl_get "${configurationURL}?at=${streamRefSpec}" "${bearerToken}" "${INSTALLER_CONFIG_FILE}")
     if [[ ${httpCode} -ne 200 ]] ; then
       err "Stream branch doesn't exists"
       exit 1
@@ -702,7 +703,7 @@ function get_stream_configuration_bitbucket_server()
   else
     # shellcheck disable=2162
     { read -d '' streamRefSpec; }< <(urlencode "refs/heads/${defaultBranch}")
-    httpCode=$(curl_get "${configurationURL}?at=${streamRefSpec}" "${bearerToken}" 'projects.json')
+    httpCode=$(curl_get "${configurationURL}?at=${streamRefSpec}" "${bearerToken}" "${INSTALLER_CONFIG_FILE}")
     if [[ ${httpCode} -ne 200 ]] ; then
       err "Failed to download stream configuration"
       exit 1
@@ -754,7 +755,7 @@ function get_stream_configuration_github()
     local httpCode
     # shellcheck disable=SC2001
     configurationURL=$(echo "$configurationURL" | sed "s/#branch#/$streamRefSpec/")
-    httpCode=$(curl_get "${configurationURL}" '' 'projects.json')
+    httpCode=$(curl_get "${configurationURL}" '' "${INSTALLER_CONFIG_FILE}")
     if [[ ${httpCode} -ne 200 ]] ; then
       err "Stream branch '${streamRefSpec}' doesn't exists"
       exit 1
@@ -767,7 +768,7 @@ function get_stream_configuration_github()
     local httpCode
     # shellcheck disable=SC2001
     configurationURL=$(echo "$configurationURL" | sed "s/#branch#/$defaultBranch/")
-    httpCode=$(curl_get "${configurationURL}" '' 'projects.json')
+    httpCode=$(curl_get "${configurationURL}" '' "${INSTALLER_CONFIG_FILE}")
     if [[ ${httpCode} -ne 200 ]] ; then
       err "Failed to get stream configuration on branch '${defaultBranch}' (default)"
       exit 1
@@ -790,6 +791,21 @@ function precondition_nested_repository()
   if git rev-parse > /dev/null 2>&1; then
     err "It seems you running inside of a git repository..."
     err "Due to compatibility reasons, nested repository structures are not supported."
+    exit 1
+  fi
+}
+
+#######################################
+# Checks if the current working directory is writable.
+# Arguments:
+#   None
+# Returns:
+#   None
+#######################################
+function precondition_writable_directory()
+{
+  if [[ ! -w "." ]]; then
+    err "Current working directory '$(pwd)' is not writable"
     exit 1
   fi
 }
@@ -860,7 +876,15 @@ function curl_get()
   local output="$3"
 
   local httpCode
-  httpCode=$("${INSTALLER_CURL}" -s -k --write-out "%{http_code}" -H "${token}" -L "${url}" -o "${output}" --create-dirs)
+  local curlExitCode=0
+  httpCode=$("${INSTALLER_CURL}" -s -k --write-out "%{http_code}" -H "${token}" -L "${url}" -o "${output}" --create-dirs) || curlExitCode=$?
+  if [[ ${curlExitCode} -ne 0 ]]; then
+    if [[ ${curlExitCode} -eq 23 ]]; then
+      err "Failed to write output file '${output}' (permission denied or disk error)"
+    fi
+    echo "000"
+    return "${curlExitCode}"
+  fi
   # shellcheck disable=SC2086
   echo $httpCode
 }
@@ -1052,12 +1076,22 @@ function main()
 
   # check preconditions
   precondition_nested_repository
+  if [[ ${list} == 0 ]]; then
+    precondition_writable_directory
+  fi
 
   if [[ "${useLocalConfiguration}" == "0" ]]; then
+    if [[ ${list} == 1 ]]; then
+      if ! INSTALLER_CONFIG_FILE=$(mktemp -p "" "projects-XXXXX.json"); then
+        err "Unable to create temporary configuration file"
+        exit 1
+      fi
+      trap 'rm -f -- "${INSTALLER_CONFIG_FILE}"' EXIT INT TERM
+    fi
     # get/update stream configuration
     $INSTALLER_GET_STREAM_CONFIGURATION "${streamBranchSet}" "${streamBranch}"
   else
-    if [[ ! -f "projects.json" ]]; then
+    if [[ ! -f "${INSTALLER_CONFIG_FILE}" ]]; then
       err "No local configuration found"
       exit 1
     else
@@ -1116,7 +1150,7 @@ function main()
   fi
 
   local bootstrapProject
-  bootstrapProject=$("${INSTALLER_JQ}" -r '.bootstrap' projects.json)
+  bootstrapProject=$("${INSTALLER_JQ}" -r '.bootstrap' "${INSTALLER_CONFIG_FILE}")
 
   local bootstrapProjectAdded=0
   # project order can affect doLast scripts
@@ -1147,7 +1181,7 @@ function main()
   else
     log "No projects were specified by the user, adding default projects"
     # no user project selection, add all 'default' projects from the configuration
-    readarray -t projectNamesArray < <("${INSTALLER_JQ}" -r '.projects[] | select(.default=="true") | .name' projects.json)
+    readarray -t projectNamesArray < <("${INSTALLER_JQ}" -r '.projects[] | select(.default=="true") | .name' "${INSTALLER_CONFIG_FILE}")
 
     # project order retained from the configuration file
     orderedProjects=true
@@ -1160,7 +1194,7 @@ function main()
     orderedProjectNamesArray=()
     # load the projects from the configuration
     local configurationProjectNamesArray
-    readarray -t configurationProjectNamesArray < <("${INSTALLER_JQ}" -r '.projects[] | .name' projects.json)
+    readarray -t configurationProjectNamesArray < <("${INSTALLER_JQ}" -r '.projects[] | .name' "${INSTALLER_CONFIG_FILE}")
     for configurationProjectName in "${configurationProjectNamesArray[@]}"
     do
       # trim name
@@ -1198,11 +1232,23 @@ function main()
 #######################################
 function list_projects()
 {
+  if [[ ! -f "${INSTALLER_CONFIG_FILE}" || ! -r "${INSTALLER_CONFIG_FILE}" ]]; then
+    err "Configuration file '${INSTALLER_CONFIG_FILE}' is missing or not readable"
+    exit 1
+  fi
+
   local length
-  length=$("${INSTALLER_JQ}" -r '.projects | length' projects.json)
+  if ! length=$("${INSTALLER_JQ}" -r '.projects | length' "${INSTALLER_CONFIG_FILE}"); then
+    err "Failed to parse configuration file '${INSTALLER_CONFIG_FILE}'"
+    exit 1
+  fi
+  if [[ ! "${length}" =~ ^[0-9]+$ ]]; then
+    err "Invalid projects configuration in '${INSTALLER_CONFIG_FILE}'"
+    exit 1
+  fi
   for ((i = 0 ; i < "${length}" ; i++)); do
     # to impove performance read all values once
-    currentProjectConfiguration=$("${INSTALLER_JQ}" -r ".projects[${i}] | [.name, .category, .default, .path?] | join(\",\")" projects.json)
+    currentProjectConfiguration=$("${INSTALLER_JQ}" -r ".projects[${i}] | [.name, .category, .default, .path?] | join(\",\")" "${INSTALLER_CONFIG_FILE}")
     currentProjectConfiguration="${currentProjectConfiguration%$'\r'}"
     local currentProjectConfigurationArray
     IFS=',' read -r -a currentProjectConfigurationArray <<< "${currentProjectConfiguration}"
@@ -1238,7 +1284,7 @@ function find_project_by_name()
   local projectName="$1"
 
   local projectConfiguration
-  projectConfiguration=$("${INSTALLER_JQ}" -r ".projects[] | select(.name == \"${projectName}\")" projects.json)
+  projectConfiguration=$("${INSTALLER_JQ}" -r ".projects[] | select(.name == \"${projectName}\")" "${INSTALLER_CONFIG_FILE}")
   if [[ ! -z "${projectConfiguration}" ]]; then
     INSTALLER_LAST_RETURN="${projectConfiguration}"
   fi
@@ -1257,7 +1303,7 @@ function project_exists()
   local projectName="$1"
 
   local projectConfiguration
-  projectConfiguration=$("${INSTALLER_JQ}" -r ".projects[] | select(.name == \"${projectName}\")" projects.json)
+  projectConfiguration=$("${INSTALLER_JQ}" -r ".projects[] | select(.name == \"${projectName}\")" "${INSTALLER_CONFIG_FILE}")
   if [[ ! -z "${projectConfiguration}" ]]; then
     INSTALLER_LAST_RETURN=1
   fi
@@ -1286,20 +1332,33 @@ function update()
   if [[ "$INSTALLER_VERSION" < "${nextVersion}" ]]; then
     printf "${INSTALLER_LOG_PREFIX} [updater] Updating %s -> %s\n" "${INSTALLER_VERSION}" "${nextVersion}"
 
-    {
-      echo "cp \"${temporaryFile}\" \"${absScriptPath}\""
-      echo "rm -f \"${temporaryFile}\""
-      echo "echo ${INSTALLER_LOG_PREFIX} [updater] Re-running updated script"
-      echo "exec \"${absScriptPath}\" --skip-self-update $@"
-    } >> updater.sh
+    local updaterScript
+    if ! updaterScript=$(mktemp -p "" "updater-XXXXX.sh"); then
+      err "[updater] Unable to create temporary updater script"
+      rm -f -- "${temporaryFile}"
+      exit 1
+    fi
 
-    if ! bash ./updater.sh; then
+    local quotedArgs=""
+    if [[ $# -gt 0 ]]; then
+      printf -v quotedArgs ' %q' "$@"
+    fi
+
+    {
+      echo "cp \"${temporaryFile}\" \"${absScriptPath}\" || exit 1"
+      echo "rm -f -- \"${temporaryFile}\" \"${updaterScript}\""
+      echo "echo ${INSTALLER_LOG_PREFIX} [updater] Re-running updated script"
+      echo "exec \"${absScriptPath}\" --skip-self-update${quotedArgs}"
+    } > "${updaterScript}"
+
+    if ! bash "${updaterScript}"; then
+      rm -f -- "${temporaryFile}" "${updaterScript}"
       err "[updater] Failed to run update"
       exit 1
     fi
   else
     log "[updater] No update available"
-    rm -f "${temporaryFile}"
+    rm -f -- "${temporaryFile}"
     # continue, we are at the latest version
     INSTALLER_LATEST=1
   fi
@@ -1470,9 +1529,6 @@ function updater()
   # globals for update
   INSTALLER_LATEST=0
   INSTALLER_UPDATED=0
-
-  # remove previous updater script
-  rm -f updater.sh
 
   # handle arguments controlling update
   process_updater_arguments "$@"

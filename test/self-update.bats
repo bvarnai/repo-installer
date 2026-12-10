@@ -84,6 +84,26 @@ setup() {
     [ "$status" -eq 1 ]
 }
 
+@test "self-update works from read-only directory" {
+    if [[ "$(id -u)" -eq 0 ]]; then
+        skip "permission check skipped when running as root"
+    fi
+
+    # set a lower version, expecting to update
+    sed -i '/INSTALLER_VERSION=/c\INSTALLER_VERSION="1.0.0"' installer.sh
+
+    mkdir -p "$TEST_FILE_TMPDIR/readonly_update_dir"
+    chmod 555 "$TEST_FILE_TMPDIR/readonly_update_dir"
+
+    run bash -c "cd '$TEST_FILE_TMPDIR/readonly_update_dir' && installer.sh help"
+    chmod 755 "$TEST_FILE_TMPDIR/readonly_update_dir"
+
+    [ "$status" -eq 0 ]
+    assert_output --partial "[installer] [updater] Updating 1.0.0 ->"
+    assert_output --partial "[installer] [updater] Re-running updated script"
+    [ ! -f "$TEST_FILE_TMPDIR/readonly_update_dir/updater.sh" ]
+}
+
 teardown() {
     kill "$(< "$TEST_FILE_TMPDIR/.test-server-2.pid")"
 }

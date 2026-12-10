@@ -25,6 +25,21 @@ setup() {
     [ "$status" -eq 0 ]
 }
 
+@test "update fails cleanly in read-only directory" {
+    if [[ "$(id -u)" -eq 0 ]]; then
+        skip "permission check skipped when running as root"
+    fi
+
+    mkdir -p "$TEST_FILE_TMPDIR/readonly_update_dir"
+    chmod 555 "$TEST_FILE_TMPDIR/readonly_update_dir"
+
+    run bash -c "cd '$TEST_FILE_TMPDIR/readonly_update_dir' && installer.sh --yes update"
+    chmod 755 "$TEST_FILE_TMPDIR/readonly_update_dir"
+
+    [ "$status" -eq 1 ]
+    assert_output --partial "is not writable"
+}
+
 teardown_file() {
     kill "$(< "$TEST_FILE_TMPDIR/.test-server.pid")"
 }

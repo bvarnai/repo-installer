@@ -34,6 +34,33 @@ setup() {
     assert_output --partial "category: non default stream"
 }
 
+@test "list projects from read-only directory" {
+    if [[ "$(id -u)" -eq 0 ]]; then
+        skip "permission check skipped when running as root"
+    fi
+
+    mkdir -p "$TEST_FILE_TMPDIR/readonly_dir"
+    chmod 555 "$TEST_FILE_TMPDIR/readonly_dir"
+
+    run bash -c "cd '$TEST_FILE_TMPDIR/readonly_dir' && installer.sh list"
+    chmod 755 "$TEST_FILE_TMPDIR/readonly_dir"
+
+    [ "$status" -eq 0 ]
+    assert_output --partial "Stream branch 'main' is selected (default)"
+    assert_output --partial "Available projects:"
+    assert_output --partial "project1"
+    [ ! -f "$TEST_FILE_TMPDIR/readonly_dir/projects.json" ]
+}
+
+@test "list projects does not create projects.json in working directory" {
+    rm -f "$TEST_FILE_TMPDIR/projects.json"
+
+    run installer.sh list
+
+    [ "$status" -eq 0 ]
+    [ ! -f "$TEST_FILE_TMPDIR/projects.json" ]
+}
+
 teardown_file() {
     kill "$(< "$TEST_FILE_TMPDIR/.test-server.pid")"
 }
